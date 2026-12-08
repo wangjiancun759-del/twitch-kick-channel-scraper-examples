@@ -1,0 +1,149 @@
+{
+  "name": "Twitch & Kick Channel Scraper: went-live alerts to Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "7d2e9c4a-2b1f-4c3d-9e8f-000000000001",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/duongtuanvu1111~twitch-kick-channel-scraper/run-sync-get-dataset-items?clean=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"twitchChannels\": [\"shroud\", \"https://www.twitch.tv/pokimane\"],\n  \"kickChannels\": [\"xqc\", \"https://kick.com/adinross\"],\n  \"includeProfile\": true,\n  \"includeVideos\": false,\n  \"includeClips\": false\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "7d2e9c4a-2b1f-4c3d-9e8f-000000000002",
+      "name": "Run Twitch & Kick Channel Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify token (Authorization: Bearer ...)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "d3b2f1a0-0000-4000-8000-000000000001",
+              "leftValue": "={{ $json.isLive }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "d3b2f1a0-0000-4000-8000-000000000002",
+              "leftValue": "={{ $json.streamStartedAt }}",
+              "rightValue": "={{ $now.minus({ minutes: 15 }).toISO() }}",
+              "operator": {
+                "type": "dateTime",
+                "operation": "after"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7d2e9c4a-2b1f-4c3d-9e8f-000000000003",
+      "name": "Just went live?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#stream-alerts",
+          "mode": "name"
+        },
+        "text": "={{ $json.displayName }} is live on {{ $json.platform }}: *{{ $json.streamTitle }}*\n{{ $json.streamCategory }}, {{ $json.streamViewers }} viewers, {{ $json.followers ?? 'n/a' }} followers\n{{ $json.url }}",
+        "otherOptions": {}
+      },
+      "id": "7d2e9c4a-2b1f-4c3d-9e8f-000000000004",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [720, -100],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Run Twitch & Kick Channel Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Twitch & Kick Channel Scraper": {
+      "main": [
+        [
+          {
+            "node": "Just went live?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Just went live?": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
